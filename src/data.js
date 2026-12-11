@@ -136,7 +136,14 @@ export function loadSave() {
     return s;
   } catch (e) { return defaultSave(); }
 }
-export function writeSave(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ } }
+// Every save is stamped with the time it changed; signed-in players' saves are then copied to the cloud.
+let saveHook = null;
+export function setSaveHook(f) { saveHook = f; }
+export function writeSave(s, fromCloud = false) {
+  if (!fromCloud) s.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
+  if (!fromCloud && saveHook) saveHook();
+}
 
 // Apply a finished run/fight to the save and return newly earned achievements.
 export function applyResults(save, r) {
