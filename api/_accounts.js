@@ -6,7 +6,7 @@
 //   accounts/saves/<hash>.json   {save, updatedAt}            cloud save
 // Staging and previews use their own folder (accounts-preview/...), like the leaderboard.
 // (Files starting with _ in /api are helpers, not endpoints.)
-import { get, put, BlobNotFoundError } from '@vercel/blob';
+import { get, put, del, BlobNotFoundError } from '@vercel/blob';
 import { createHash, randomInt } from 'node:crypto';
 
 const ENV = process.env.VERCEL_ENV || 'development';
@@ -64,4 +64,26 @@ export async function nameCheck(name, code) {
   if (!owner) return { ok: true, claimed: false };
   const c = normCode(code);
   return { ok: validCode(c) && hashCode(c) === owner.codeHash, claimed: true };
+}
+
+async function removeJson(path) {
+  if (!USE_BLOB) { memory.delete(path); return; }
+  await del(path);
+}
+
+// Support tool: give a claimed name a brand-new code (e.g. moving an old-style code to words).
+// The cloud save moves to the new code and the old code stops working. Returns the new code.
+export async function rekeyName(name) {
+  const owner = await ownerOf(name);
+  if (!owner) return null;
+  let code = newCode();
+  for (let i = 0; i < 5 && await readJson(p('codes', hashCode(code))); i++) code = newCode();
+  const h = hashCode(code), old = owner.codeHash;
+  const save = await readJson(p('saves', old));
+  if (save) await writeJson(p('saves', h), save);
+  await writeJson(p('codes', h), { name: owner.name, created: owner.created }, true);
+  await writeJson(p('names', nameKey(owner.name)), { ...owner, codeHash: h, rekeyed: Date.now() });
+  await removeJson(p('codes', old));
+  if (save) await removeJson(p('saves', old));
+  return { name: owner.name, code, movedSave: !!save };
 }
