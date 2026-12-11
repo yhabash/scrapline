@@ -3,6 +3,7 @@ import { W, H, txt, fmt, COL } from '../ui.js';
 import { loadSave, VERSION } from '../data.js';
 import { drawRooftop, transitionTo } from './rooftop.js';
 import { isChristmas } from '../maps.js';
+import { getAccount } from '../account.js';
 import { isTouchDevice } from '../touch.js';
 import { FONT_H } from '../fonts.js';
 import { sfx, playMusic } from '../audio.js';
@@ -35,14 +36,18 @@ export default class Menu extends Phaser.Scene {
       { label: 'MINI-BOSS ARENA', go: () => transitionTo(this, 'Arena') },
       { label: 'ACHIEVEMENTS', go: () => transitionTo(this, 'Achievements') },
       { label: 'LEADERBOARD', go: () => transitionTo(this, 'Leaderboard') },
+      { label: 'ACCOUNT', note: getAccount() ? getAccount().name : 'guest', go: () => transitionTo(this, 'Account') },
       { label: 'SETTINGS', go: () => transitionTo(this, 'Settings') },
     ];
+    // dim backing so the longer list stays readable over the rooftop railing and snow
+    const bg = this.add.graphics().setDepth(5); const firstUi = this.children.list.length;
+    bg.fillStyle(0x07040e, 0.86).fillRoundedRect(18, 94, 186, 148, 3);
     this.cursor = txt(this, 26, 0, '>', { color: '#3df5ff' });
     this.rows = items.map((it, i) => {
-      const y = 102 + i * 14;
+      const y = 100 + i * 13;
       const t = txt(this, 36, y, it.label, { color: it.enabled === false ? '#575177' : '#c9c5e3' });
       if (it.note) txt(this, 36 + t.width + 8, y, it.note, { color: '#575177' });
-      const z = this.add.zone(20, y - 3, 200, 14).setOrigin(0).setInteractive({ useHandCursor: true });
+      const z = this.add.zone(20, y - 3, 200, 13).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerover', () => this.focus(i));
       z.on('pointerdown', () => { this.focus(i); this.activate(); });
       return { ...it, t, y };
@@ -58,6 +63,7 @@ export default class Menu extends Phaser.Scene {
     this.add.sprite(26, 218, 'scrap', 0).setOrigin(0).play('scrap_spin');
     txt(this, 37, 218, fmt(save.bounty) + ' BOUNTY', { color: '#ffe4a8' });
     if (save.stats.bestScore) txt(this, 26, 230, 'BEST ' + fmt(save.stats.bestScore) + '  /  ' + fmt(save.stats.bestDistance) + 'm', { color: '#8a84ad' });
+    this.children.list.slice(firstUi).forEach(o => o.setDepth && o.setDepth(6));
     const help = isTouchDevice() ? 'Tap to choose' : 'MOVE A/D  JUMP SPACE  FIRE J or CLICK  PAUSE ESC  MUTE M';
     txt(this, 26, H - 16, help, { color: '#575177' });
     txt(this, W - 6, H - 16, 'v' + VERSION, { color: '#575177', right: true });

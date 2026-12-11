@@ -6,6 +6,7 @@ import { ALL_MAPS } from '../maps.js';
 import { BOSSES, MINIBOSSES, WEAPONS, loadSave, writeSave, applyResults } from '../data.js';
 import { drawRooftop, transitionTo } from './rooftop.js';
 import { submitScore, rememberEntry } from '../net.js';
+import { getAccount } from '../account.js';
 import { tidyName, isNameAllowed, NAME_MAX } from '../shared/names.js';
 import { sfx } from '../audio.js';
 
@@ -127,6 +128,8 @@ export default class GameOver extends Phaser.Scene {
     });
     el.addEventListener('input', () => { const v = el.value.toUpperCase().replace(/[^A-Z0-9 _-]/g, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ').slice(0, NAME_MAX); if (v !== el.value) el.value = v; });
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.repeat) this.submit(r); if (e.key === 'Escape') el.blur(); });
+    const acct = getAccount();
+    if (acct) { el.value = acct.name; el.disabled = true; el.title = 'Signed in'; } // your claimed name; change it in ACCOUNT
     this.nameDom = this.add.dom(108, y, el).setOrigin(0, 0);
     this.submitBtn = new Button(this, 212, y, 58, 15, 'SUBMIT', () => this.submit(r), { nav: this.nav, color: COL.amber });
     this.submitMsg = txt(this, 278, y + 3, r.daily ? 'Daily leaderboard' : r.mode === 'rush' ? 'Boss Rush leaderboard' : 'Global leaderboard', { color: '#575177' });
@@ -143,7 +146,7 @@ export default class GameOver extends Phaser.Scene {
     try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* ignore */ }
     try {
       const mode = r.daily ? 'daily' : r.mode === 'rush' ? 'rush' : 'run';
-      const res = await submitScore({ name, score: mode === 'rush' ? r.rushTime : r.score, distance: r.distance, kills: r.kills, bosses: r.bosses, weapon: r.weapon, heat: r.heat || [], hero: r.hero || 'merc', mode, day: r.daily || undefined });
+      const res = await submitScore({ name, code: getAccount()?.code, score: mode === 'rush' ? r.rushTime : r.score, distance: r.distance, kills: r.kills, bosses: r.bosses, weapon: r.weapon, heat: r.heat || [], hero: r.hero || 'merc', mode, day: r.daily || undefined });
       if (!this.sys.isActive()) return;
       this.sent = true;
       if (res.main) { // daily or boss rush: one board

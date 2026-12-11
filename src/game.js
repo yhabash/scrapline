@@ -16,6 +16,8 @@ import Trophy from './scenes/Trophy.js';
 import Daily from './scenes/Daily.js';
 import { unlockAudio, suspendForHidden, toggleMute } from './audio.js';
 import { W, isPhone } from './view.js';
+import { pullOnStart } from './account.js';
+import Account from './scenes/Account.js';
 
 // Phones: if the player leaves full screen, the next tap goes back in (where the browser allows it).
 if (isPhone) {
@@ -35,7 +37,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !(document.activeElement && document.activeElement.tagName === 'INPUT')) toggleMute();
 });
 
-loadFonts().then(() => {
+// signed in: fetch newer progress from another device before the menus read the save
+Promise.all([loadFonts(), Promise.race([pullOnStart(), new Promise(r => setTimeout(r, 3000))])]).then(() => {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -47,7 +50,7 @@ loadFonts().then(() => {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 5 },
     dom: { createContainer: true },
-    scene: [Boot, Menu, Loadout, Run, Pause, GameOver, Training, Arena, Achievements, Leaderboard, Settings, Prep, Trophy, Daily],
+    scene: [Boot, Menu, Loadout, Run, Pause, GameOver, Training, Arena, Achievements, Leaderboard, Settings, Prep, Trophy, Daily, Account],
   });
   window.__game = game;
 });

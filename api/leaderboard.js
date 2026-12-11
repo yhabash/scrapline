@@ -7,6 +7,7 @@
 // (ifMatch) so two players submitting at once can't overwrite each other.
 import { get, head, put, BlobNotFoundError } from '@vercel/blob';
 import { tidyName, isNameAllowed } from '../src/shared/names.js';
+import { nameCheck } from './_accounts.js';
 
 const MAX = 100;
 const WEAPONS = ['pistol', 'smg', 'scatter', 'arc', 'disc', 'blade', 'launcher', 'rail'];
@@ -140,13 +141,16 @@ export default {
       if (recent.has(ip) && now - recent.get(ip) < 8000) return json({ error: 'Slow down a little and try again.' }, 429);
 
       const text = await request.text();
-      if (text.length > 1000) return json({ error: 'Too large' }, 413);
+      if (text.length > 1200) return json({ error: 'Too large' }, 413);
       let body;
       try { body = JSON.parse(text); } catch (e) { return json({ error: 'Bad JSON' }, 400); }
 
       const name = tidyName(body.name);
       if (!name) return json({ error: 'Enter a name.' }, 400);
       if (!isNameAllowed(name)) return json({ error: 'Please pick a different name.' }, 400);
+      // A claimed name belongs to one player: only their code can post scores under it.
+      const owner = await nameCheck(name, body.code);
+      if (!owner.ok) return json({ error: 'That name belongs to another player. Sign in with its code, or pick a different name.' }, 403);
       const entry = {
         id: Math.random().toString(36).slice(2, 10) + now.toString(36),
         name, score: int(body.score), distance: int(body.distance), kills: int(body.kills), bosses: int(body.bosses),
